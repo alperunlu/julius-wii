@@ -54,6 +54,10 @@ jobs:
             os: ubuntu-24.04
             BUILD_TARGET: switch
             DEPLOY: switch
+          - name: Nintendo Wii
+            os: ubuntu-24.04
+            BUILD_TARGET: wii
+            DEPLOY: wii
           - name: PS Vita
             os: ubuntu-24.04
             BUILD_TARGET: vita

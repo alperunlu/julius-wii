@@ -12,6 +12,13 @@ case "$BUILD_TARGET" in
 	cp -f build/julius.nro release/julius/julius.nro
 	cd release && zip -r julius_switch.zip julius
 	;;
+"wii")
+	docker exec wiidev /bin/bash -c "cd build && make -j4"
+	mkdir -p release/apps/julius
+	cp -f build/julius.dol release/apps/julius/boot.dol
+	cp -f res/wii/meta.xml res/wii/icon.png release/apps/julius/
+	cd release && zip -r julius_wii.zip apps
+	;;
 "mac")
 	cd build
 	make -j4

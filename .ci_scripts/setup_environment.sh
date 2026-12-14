@@ -12,6 +12,12 @@ case "$BUILD_TARGET" in
 	# As for Vita Make sure that it compiles correctly and runs on a Switch prior to pushing the change
 	docker run -d --name switchdev --workdir /build/git -v "${PWD}:/build/git" devkitpro/devkita64:20231108 tail -f /dev/null
 	;;
+"wii")
+	# You can obtain a recent devkitPPC image from https://hub.docker.com/r/devkitpro/devkitppc/tags
+	# Make sure that it compiles correctly and runs on a Wii prior to pushing the change
+	docker run -d --name wiidev --workdir /build/git -v "${PWD}:/build/git" devkitpro/devkitppc:20260503 tail -f /dev/null
+	docker exec wiidev /bin/bash -c "dkp-pacman -Syu --noconfirm wii-cmake wii-pkg-config wii-sdl2 wii-sdl2_mixer libogc gamecube-tools"
+	;;
 "android")
 	# Decrypt the key files
 	if [ "$FILE_ENCRYPTION_KEY" ]
