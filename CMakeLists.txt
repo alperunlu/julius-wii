@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.10)
 include(CMakeDependentOption)
 
-set(TARGET_PLATFORM "default" CACHE STRING "Platform to cross-compile for. Options: vita switch android ios emscripten. Leave blank for no cross compilation")
-set_property(CACHE TARGET_PLATFORM PROPERTY STRINGS default vita switch android ios emscripten)
+set(TARGET_PLATFORM "default" CACHE STRING "Platform to cross-compile for. Options: vita switch wii android ios emscripten. Leave blank for no cross compilation")
+set_property(CACHE TARGET_PLATFORM PROPERTY STRINGS default vita switch wii android ios emscripten)
 
 string(TOLOWER ${TARGET_PLATFORM} TARGET_PLATFORM)
 
@@ -19,6 +19,10 @@ endif()
 
 if(${TARGET_PLATFORM} STREQUAL "switch" AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
     message(FATAL_ERROR "Please use /opt/devkitpro/portlibs/switch/bin/aarch64-none-elf-cmake to configure")
+endif()
+
+if(${TARGET_PLATFORM} STREQUAL "wii" AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
+    message(FATAL_ERROR "Please use /opt/devkitpro/portlibs/wii/bin/powerpc-eabi-cmake to configure")
 endif()
 
 if(${TARGET_PLATFORM} STREQUAL "emscripten" AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
@@ -62,7 +66,7 @@ set(SHORT_NAME julius)
 set(USER_FRIENDLY_NAME Julius)
 project(${SHORT_NAME} C)
 
-if (NINTENDO_SWITCH)
+if (NINTENDO_SWITCH OR NINTENDO_WII)
     find_package(PkgConfig REQUIRED)
 endif()
 
@@ -173,6 +177,10 @@ if(${TARGET_PLATFORM} STREQUAL "emscripten")
     configure_file(${PROJECT_SOURCE_DIR}/gen/shell.html.in ${PROJECT_SOURCE_DIR}/res/shell.html)
 endif()
 
+if(NINTENDO_WII)
+    configure_file(${PROJECT_SOURCE_DIR}/gen/wii_meta.xml.in ${PROJECT_SOURCE_DIR}/res/wii/meta.xml)
+endif()
+
 if(DRAW_FPS)
   add_definitions(-DDRAW_FPS)
 endif()
@@ -228,6 +236,12 @@ elseif (NINTENDO_SWITCH)
     set(PLATFORM_FILES
         ${PLATFORM_FILES}
         ${PROJECT_SOURCE_DIR}/src/platform/switch/switch.c
+    )
+elseif (NINTENDO_WII)
+    set(PLATFORM_FILES
+        ${PLATFORM_FILES}
+        ${PROJECT_SOURCE_DIR}/src/platform/wii/wii.c
+        ${PROJECT_SOURCE_DIR}/src/platform/wii/wii_keyboard.c
     )
 elseif (${TARGET_PLATFORM} STREQUAL "android")
     set(PLATFORM_FILES
@@ -699,6 +713,8 @@ elseif(${TARGET_PLATFORM} STREQUAL "ios")
     list(APPEND SDL2_MIXER_LIBRARY
         SDL2_mixer
     )
+elseif(NINTENDO_WII)
+    # SDL2 and SDL2_mixer are resolved via PkgConfig below
 else()
     find_package(SDL2 REQUIRED)
     find_package(SDL2_mixer REQUIRED)
@@ -904,6 +920,13 @@ nx_create_nro (${PROJECT_NAME}
     NACP ${PROJECT_NAME}.nacp
     ICON ${CMAKE_SOURCE_DIR}/res/switch/icon0.jpg
 )
+
+elseif(NINTENDO_WII)
+
+    pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2 SDL2_mixer)
+    target_link_libraries(${SHORT_NAME} PkgConfig::SDL2)
+
+    ogc_create_dol(${SHORT_NAME})
 
 else()
     if (UNIX AND NOT APPLE AND (CMAKE_COMPILER_IS_GNUCC OR CMAKE_C_COMPILER_ID STREQUAL "Clang"))

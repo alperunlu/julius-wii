@@ -27,4 +27,7 @@ void platform_screen_render(void);
 
 void platform_screen_generate_mouse_cursor_texture(int cursor_id, cursor_scale scale, const color_t *cursor_colors);
 
+// Converts window (logical) mouse coordinates to game coordinates, taking the overscan safe area into account
+void platform_screen_window_to_game(int *x, int *y);
+
 #endif // PLATFORM_SCREEN_H

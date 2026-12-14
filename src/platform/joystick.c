@@ -1,5 +1,6 @@
 #include "joystick.h"
 
+#include "game/system.h"
 #include "input/joystick.h"
 #include "input/touch.h"
 #include "platform/platform.h"
@@ -92,6 +93,29 @@ static mapping_element default_mapping[] = {
         {JOYSTICK_ELEMENT_BUTTON, SWITCH_PAD_L}, {JOYSTICK_ELEMENT_BUTTON, SWITCH_PAD_R}
     }}
 };
+#elif defined(__wii__)
+#include "platform/wii/pad.h"
+
+static mapping_element default_mapping[] = {
+    {MAPPING_ACTION_SCROLL_MAP_UP, {{JOYSTICK_ELEMENT_HAT, 0, JOYSTICK_HAT_UP}}},
+    {MAPPING_ACTION_SCROLL_MAP_LEFT, {{JOYSTICK_ELEMENT_HAT, 0, JOYSTICK_HAT_LEFT}}},
+    {MAPPING_ACTION_SCROLL_MAP_DOWN, {{JOYSTICK_ELEMENT_HAT, 0, JOYSTICK_HAT_DOWN}}},
+    {MAPPING_ACTION_SCROLL_MAP_RIGHT, {{JOYSTICK_ELEMENT_HAT, 0, JOYSTICK_HAT_RIGHT}}},
+    {MAPPING_ACTION_SCROLL_WINDOW_UP, {{JOYSTICK_ELEMENT_HAT, 0, JOYSTICK_HAT_UP}}},
+    {MAPPING_ACTION_SCROLL_WINDOW_DOWN, {{JOYSTICK_ELEMENT_HAT, 0, JOYSTICK_HAT_DOWN}}},
+    {MAPPING_ACTION_SCROLL_MAP_UP, {{JOYSTICK_ELEMENT_AXIS, WII_LEFT_ANALOG_Y, JOYSTICK_AXIS_NEGATIVE}}},
+    {MAPPING_ACTION_SCROLL_MAP_LEFT, {{JOYSTICK_ELEMENT_AXIS, WII_LEFT_ANALOG_X, JOYSTICK_AXIS_NEGATIVE}}},
+    {MAPPING_ACTION_SCROLL_MAP_DOWN, {{JOYSTICK_ELEMENT_AXIS, WII_LEFT_ANALOG_Y, JOYSTICK_AXIS_POSITIVE}}},
+    {MAPPING_ACTION_SCROLL_MAP_RIGHT, {{JOYSTICK_ELEMENT_AXIS, WII_LEFT_ANALOG_X, JOYSTICK_AXIS_POSITIVE}}},
+    {MAPPING_ACTION_SCROLL_WINDOW_UP, {{JOYSTICK_ELEMENT_AXIS, WII_LEFT_ANALOG_Y, JOYSTICK_AXIS_NEGATIVE}}},
+    {MAPPING_ACTION_SCROLL_WINDOW_DOWN, {{JOYSTICK_ELEMENT_AXIS, WII_LEFT_ANALOG_Y, JOYSTICK_AXIS_POSITIVE}}},
+    {MAPPING_ACTION_TOGGLE_PAUSE, {{JOYSTICK_ELEMENT_BUTTON, WII_PAD_1}}},
+    {MAPPING_ACTION_ROTATE_MAP_RIGHT, {{JOYSTICK_ELEMENT_BUTTON, WII_PAD_2}}},
+    {MAPPING_ACTION_INCREASE_GAME_SPEED, {{JOYSTICK_ELEMENT_BUTTON, WII_PAD_PLUS}}},
+    {MAPPING_ACTION_DECREASE_GAME_SPEED, {{JOYSTICK_ELEMENT_BUTTON, WII_PAD_MINUS}}},
+    {MAPPING_ACTION_ROTATE_MAP_LEFT, {{JOYSTICK_ELEMENT_BUTTON, WII_PAD_C}}},
+    {MAPPING_ACTION_CYCLE_LEGION, {{JOYSTICK_ELEMENT_BUTTON, WII_PAD_Z}}},
+};
 #else
 static mapping_element default_mapping[] = {
     {MAPPING_ACTION_MOUSE_CURSOR_UP, {{JOYSTICK_ELEMENT_AXIS, 1, JOYSTICK_AXIS_NEGATIVE}}},
@@ -148,7 +172,7 @@ static controller_mapping controller_mappings[] = {
 
 static int use_joystick(void)
 {
-#if defined(__vita__) || defined(__SWITCH__) || defined(__ANDROID__)
+#if defined(__vita__) || defined(__SWITCH__) || defined(__wii__) || defined(__ANDROID__)
     return 1;
 #else
     return 0;
@@ -250,11 +274,14 @@ static void add_joystick(int index)
     SDL_GameController *controller = 0;
     SDL_Joystick *joystick = 0;
 
+#ifndef __wii__
     if (SDL_IsGameController(index)) {
         controller = SDL_GameControllerOpen(index);
         joystick = SDL_GameControllerGetJoystick(controller);
         SDL_Log("Game controller found. Setting default gamepad mapping.");
-    } else {
+    } else
+#endif
+    {
         joystick = SDL_JoystickOpen(index);
     }
     int instance_id = SDL_JoystickInstanceID(joystick);
@@ -379,5 +406,11 @@ void platform_joystick_handle_button(SDL_JoyButtonEvent *event, int is_down)
     if (!use_joystick()) {
         return;
     }
+#ifdef __wii__
+    if (is_down && event->button == WII_PAD_HOME) {
+        system_exit();
+        return;
+    }
+#endif
     joystick_update_element(event->which, JOYSTICK_ELEMENT_BUTTON, event->button, is_down, 0);
 }

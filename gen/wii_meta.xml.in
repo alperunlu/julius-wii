@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<app version="1">
+  <name>Julius</name>
+  <coder>Bianca van Schaik (Wii port: Alper Unlu)</coder>
+  <version>@PROJECT_VERSION_MAJOR@.@PROJECT_VERSION_MINOR@.@PROJECT_VERSION_PATCH@@VERSION_REVISION@</version>
+  <short_description>Open source re-implementation of Caesar III</short_description>
+  <long_description>Julius is an open source re-implementation of Caesar III. Copy your original Caesar III data files into sd:/apps/julius/ to play.</long_description>
+  <no_ios_reload/>
+</app>

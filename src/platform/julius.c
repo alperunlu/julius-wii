@@ -33,8 +33,9 @@
 #include "platform/ios/ios.h"
 #include "platform/switch/switch.h"
 #include "platform/vita/vita.h"
+#include "platform/wii/wii.h"
 
-#if defined(_WIN32) || defined(__vita__) || defined(__SWITCH__) || defined(__ANDROID__)
+#if defined(_WIN32) || defined(__vita__) || defined(__SWITCH__) || defined(__wii__) || defined(__ANDROID__)
 #include <string.h>
 #endif
 
@@ -83,12 +84,15 @@ static void handler(int sig)
     exit_with_status(1);
 }
 
-#if defined(_WIN32) || defined(__vita__) || defined(__SWITCH__) || defined(__ANDROID__)
+#if defined(_WIN32) || defined(__vita__) || defined(__SWITCH__) || defined(__wii__) || defined(__ANDROID__)
 /* Log to separate file on windows, since we don't have a console there */
 static FILE *log_file = 0;
 
 static void write_log(void *userdata, int category, SDL_LogPriority priority, const char *message)
 {
+#ifdef __wii__
+    wii_log(message);
+#endif
     if (log_file) {
         if (priority == SDL_LOG_PRIORITY_ERROR) {
             fwrite("ERROR: ", sizeof(char), 7, log_file);
@@ -219,14 +223,32 @@ static void run_and_draw(void)
 
 static void handle_mouse_button(SDL_MouseButtonEvent *event, int is_down)
 {
+    int x = event->x;
+    int y = event->y;
     if (!SDL_GetRelativeMouseMode()) {
-        mouse_set_position(event->x, event->y);
+        platform_screen_window_to_game(&x, &y);
+        mouse_set_position(x, y);
     }
+#ifdef __wii__
+    // wii-sdl2 maps Wiimote A to SDL_BUTTON_RIGHT and Wiimote B to SDL_BUTTON_LEFT.
+    // Swap them so Wiimote A acts as left-click (confirm) and B as right-click (cancel).
+    int is_left = (event->button == SDL_BUTTON_RIGHT);
+    int is_right = (event->button == SDL_BUTTON_LEFT);
+    if ((is_left || is_right) && wii_keyboard_handle_mouse_button(x, y, is_left, is_down)) {
+        return;
+    }
+    if (is_left) {
+        mouse_set_left_down(is_down);
+    } else if (is_right) {
+        mouse_set_right_down(is_down);
+    }
+#else
     if (event->button == SDL_BUTTON_LEFT) {
         mouse_set_left_down(is_down);
     } else if (event->button == SDL_BUTTON_RIGHT) {
         mouse_set_right_down(is_down);
     }
+#endif
 }
 
 static void handle_window_event(SDL_WindowEvent *event, int *window_active)
@@ -287,7 +309,10 @@ static void handle_event(SDL_Event *event)
             break;
         case SDL_MOUSEMOTION:
             if (event->motion.which != SDL_TOUCH_MOUSEID && !SDL_GetRelativeMouseMode()) {
-                mouse_set_position(event->motion.x, event->motion.y);
+                int x = event->motion.x;
+                int y = event->motion.y;
+                platform_screen_window_to_game(&x, &y);
+                mouse_set_position(x, y);
             }
             break;
         case SDL_MOUSEBUTTONDOWN:
@@ -570,6 +595,9 @@ static int pre_init(const char *custom_data_dir)
 
 static void setup(const julius_args *args)
 {
+#ifdef __wii__
+    wii_early_init();
+#endif
     signal(SIGSEGV, handler);
     setup_logging();
 
@@ -638,7 +666,7 @@ int main(int argc, char **argv)
 {
     julius_args args;
     if (!platform_parse_arguments(argc, argv, &args)) {
-#if !defined(_WIN32) && !defined(__vita__) && !defined(__SWITCH__) && !defined(__ANDROID__) && !defined(__APPLE__)
+#if !defined(_WIN32) && !defined(__vita__) && !defined(__SWITCH__) && !defined(__wii__) && !defined(__ANDROID__) && !defined(__APPLE__)
         // Only exit on Linux platforms where we know the system will not throw any weird arguments our way
         exit_with_status(1);
 #endif

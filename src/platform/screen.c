@@ -11,6 +11,7 @@
 #include "platform/cursor.h"
 #include "platform/switch/switch.h"
 #include "platform/vita/vita.h"
+#include "platform/wii/wii.h"
 
 #include "SDL.h"
 
@@ -41,6 +42,18 @@ static struct {
 } scale = {100, 100, 1};
 
 static color_t *framebuffer;
+
+#ifdef __wii__
+// Most TVs crop the edges of the picture (overscan), so keep the game inside a safe area
+#define OVERSCAN_PERCENTAGE 4
+#else
+#define OVERSCAN_PERCENTAGE 0
+#endif
+
+static struct {
+    int x;
+    int y;
+} overscan;
 
 static int scale_logical_to_pixels(int logical_value)
 {
@@ -201,8 +214,13 @@ int platform_screen_resize(int pixel_width, int pixel_height)
     int logical_width = scale_pixels_to_logical(pixel_width);
     int logical_height = scale_pixels_to_logical(pixel_height);
 
+    overscan.x = logical_width * OVERSCAN_PERCENTAGE / 100;
+    overscan.y = logical_height * OVERSCAN_PERCENTAGE / 100;
+    int game_width = logical_width - 2 * overscan.x;
+    int game_height = logical_height - 2 * overscan.y;
+
     if (SDL.texture) {
-        if (logical_width == screen_width() && logical_height == screen_height()) {
+        if (game_width == screen_width() && game_height == screen_height()) {
             return 1;
         }
         destroy_screen_texture();
@@ -213,11 +231,11 @@ int platform_screen_resize(int pixel_width, int pixel_height)
     setting_set_display(setting_fullscreen(), logical_width, logical_height);
     SDL.texture = SDL_CreateTexture(SDL.renderer,
         SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
-        logical_width, logical_height);
+        game_width, game_height);
 
     if (SDL.texture) {
-        SDL_Log("Texture created: %d x %d", logical_width, logical_height);
-        screen_set_resolution(logical_width, logical_height);
+        SDL_Log("Texture created: %d x %d", game_width, game_height);
+        screen_set_resolution(game_width, game_height);
         return 1;
     } else {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Unable to create texture: %s", SDL_GetError());
@@ -360,8 +378,8 @@ static void draw_software_mouse_cursor(void)
             int size = platform_cursor_get_texture_size(c->width, c->height);
             size = calc_adjust_with_percentage(size, calc_percentage(100, scale.percentage));
             SDL_Rect dst;
-            dst.x = mouse->x - c->hotspot_x;
-            dst.y = mouse->y - c->hotspot_y;
+            dst.x = mouse->x - c->hotspot_x + overscan.x;
+            dst.y = mouse->y - c->hotspot_y + overscan.y;
             dst.w = size;
             dst.h = size;
             SDL_RenderCopy(SDL.renderer, SDL.cursors[current_cursor_shape], NULL, &dst);
@@ -395,10 +413,18 @@ void platform_screen_clear(void)
 void platform_screen_update(void)
 {
     SDL_RenderClear(SDL.renderer);
+#ifdef __wii__
+    wii_keyboard_draw();
+#endif
 #ifndef __vita__
     SDL_UpdateTexture(SDL.texture, NULL, graphics_canvas(), screen_width() * 4);
 #endif
-    SDL_RenderCopy(SDL.renderer, SDL.texture, NULL, NULL);
+    if (overscan.x || overscan.y) {
+        SDL_Rect game_area = { overscan.x, overscan.y, screen_width(), screen_height() };
+        SDL_RenderCopy(SDL.renderer, SDL.texture, NULL, &game_area);
+    } else {
+        SDL_RenderCopy(SDL.renderer, SDL.texture, NULL, NULL);
+    }
 #ifdef PLATFORM_USE_SOFTWARE_CURSOR
     draw_software_mouse_cursor();
 #endif
@@ -431,12 +457,22 @@ void system_set_mouse_position(int *x, int *y)
 {
     *x = calc_bound(*x, 0, screen_width() - 1);
     *y = calc_bound(*y, 0, screen_height() - 1);
-    SDL_WarpMouseInWindow(SDL.window, scale_logical_to_pixels(*x), scale_logical_to_pixels(*y));
+    SDL_WarpMouseInWindow(SDL.window,
+        scale_logical_to_pixels(*x + overscan.x), scale_logical_to_pixels(*y + overscan.y));
+}
+
+void platform_screen_window_to_game(int *x, int *y)
+{
+    if (!overscan.x && !overscan.y) {
+        return;
+    }
+    *x = calc_bound(*x - overscan.x, 0, screen_width() - 1);
+    *y = calc_bound(*y - overscan.y, 0, screen_height() - 1);
 }
 
 int system_is_fullscreen_only(void)
 {
-#if defined(__ANDROID__) || defined(__SWITCH__) || defined(__vita__)
+#if defined(__ANDROID__) || defined(__SWITCH__) || defined(__vita__) || defined(__wii__)
     return 1;
 #else
     return 0;
